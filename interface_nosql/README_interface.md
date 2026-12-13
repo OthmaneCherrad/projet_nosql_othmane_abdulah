@@ -13,6 +13,7 @@ docker compose up -d
 # 2. Installer et lancer l'interface
 cd interface_nosql
 pip install -r requirements.txt
+python load_data.py ../data/global_emissions.json ../data/global_emissions.ttl
 python app.py
 # puis ouvrir http://localhost:5000
 ```
