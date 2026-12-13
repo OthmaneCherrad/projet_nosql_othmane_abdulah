@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projet NoSQL : Emissions mondiales</title>
+<style>
+  :root{--bg:#f5f6f8;--card:#fff;--ink:#1d2433;--muted:#667085;--line:#e1e4ea;--accent:#1f5eff;--accent-ink:#fff;
+        --ok:#157347;--err:#b42318;--meili:#e5367a;--fuseki:#0d7a6b}
+  @media (prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b1f2a;--ink:#e8ebf2;--muted:#9aa3b5;--line:#2c3242;--accent:#6b93ff;--accent-ink:#0b1020;--ok:#4cc38a;--err:#ff7b72}}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,Segoe UI,Arial,sans-serif}
+  header{padding:18px 20px 0;max-width:1200px;margin:0 auto}
+  h1{font-size:20px;margin:0 0 4px} .sub{color:var(--muted);font-size:13px}
+  .status{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+  .pill{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-size:13px}
+  .pill b{margin-right:6px} .pill.ok{border-color:var(--ok)} .pill.ko{border-color:var(--err);color:var(--err)}
+  nav{display:flex;gap:4px;max-width:1200px;margin:0 auto;padding:0 20px;border-bottom:1px solid var(--line);overflow-x:auto}
+  nav button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font:inherit;color:var(--muted);cursor:pointer;white-space:nowrap}
+  nav button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+  main{max-width:1200px;margin:0 auto;padding:18px 20px 60px}
+  section{display:none} section.on{display:block}
+  .grid{display:grid;grid-template-columns:1fr 340px;gap:18px;align-items:start}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 10px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 9px;min-width:0}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+  .f{flex:1 1 120px} .f.w{flex-basis:100%}
+  button.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;padding:7px 12px;cursor:pointer}
+  button.btn:hover{border-color:var(--accent)} button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  button.danger{color:var(--err)} button.sm{padding:3px 8px;font-size:12px}
+  .tablewrap{overflow-x:auto} table{border-collapse:collapse;width:100%;font-size:13.5px}
+  th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--muted);font-weight:600;font-size:12px} td.n{text-align:right;font-variant-numeric:tabular-nums}
+  .meta{color:var(--muted);font-size:12px;margin:6px 0}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;color:#fff;margin-right:6px}
+  .tag.m{background:var(--meili)} .tag.f{background:var(--fuseki)}
+  .chk{display:flex;gap:14px;margin:6px 0 10px;font-size:13px} .chk label{display:flex;gap:5px;align-items:center;margin:0;color:var(--ink);font-size:13px}
+  .pager{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .bars .b{display:grid;grid-template-columns:150px 1fr 90px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+  .bars .track{background:var(--bg);border-radius:4px;height:16px;overflow:hidden} .bars .fill{height:100%;background:var(--fuseki);border-radius:4px}
+  .bars .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+  svg.line{width:100%;height:220px} #toast{position:fixed;right:16px;bottom:16px;max-width:380px;padding:10px 14px;border-radius:8px;color:#fff;display:none;z-index:9}
+  #toast.ok{background:var(--ok)} #toast.err{background:var(--err)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Projet NoSQL : émissions mondiales</h1>
+  <div class="sub">Interface CRUD sur <b>Meilisearch</b> (document / recherche) et <b>Apache Jena Fuseki</b> (graphe RDF)</div>
+  <div class="status"><span class="pill" id="st-m"><b>Meilisearch</b>…</span><span class="pill" id="st-f"><b>Fuseki</b>…</span></div>
+</header>
+<nav>
+  <button data-tab="m" class="on">Meilisearch</button>
+  <button data-tab="f">Fuseki</button>
+  <button data-tab="s">Statistiques (SPARQL)</button>
+</nav>
+<main>
+
+<!-- ===================== MEILISEARCH ===================== -->
+<section id="tab-m" class="on">
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2><span class="tag m">Affichage</span>Recherche</h2>
+        <div class="row">
+          <div class="f w"><label>Texte libre</label><input id="m-q" placeholder="ex : Maroc, Morocco, MAR…"></div>
+          <div class="f"><label>Pays</label><select id="m-country"><option value="">Tous</option></select></div>
+          <div class="f"><label>Année min</label><input id="m-y1" type="number" min="1992" max="2018"></div>
+          <div class="f"><label>Année max</label><input id="m-y2" type="number" min="1992" max="2018"></div>
+        </div>
+        <button class="btn primary" id="m-go">Rechercher</button>
+        <button class="btn" id="m-reset">Réinitialiser</button>
+        <div class="meta" id="m-meta"></div>
+        <div class="tablewrap"><table id="m-table"></table></div>
+        <div class="pager"><button class="btn sm" id="m-prev">← Précédent</button><span id="m-page" class="meta"></span><button class="btn sm" id="m-next">Suivant →</button></div>
+      </div>
+    </div>
+    <div>
+      <div class="card" id="m-formcard">
+        <h2><span class="tag m">Insertion / Modification</span><span id="m-formtitle">Nouvel enregistrement</span></h2>
+        <form id="m-form" autocomplete="off">
+          <div class="row">
+            <div class="f"><label>doc_id (vide = auto)</label><input name="doc_id" id="m-docid"></div>
+            <div class="f"><label>Année *</label><input name="year" type="number" required></div>
+          </div>
+          <div class="row">
+            <div class="f"><label>Pays *</label><input name="country" required></div>
+            <div class="f"><label>Code (3 lettres)</label><input name="code" maxlength="3"></div>
+          </div>
+          <div class="row">
+            <div class="f"><label>PIB (GDP)</label><input name="gdp" type="number" step="any"></div>
+            <div class="f"><label>Population</label><input name="population" type="number"></div>
+          </div>
+          <div class="row">
+            <div class="f"><label>CO2 total *</label><input name="co2" type="number" step="any" required></div>
+            <div class="f"><label>CH4</label><input name="ch4" type="number" step="any"></div>
+            <div class="f"><label>N2O</label><input name="n2o" type="number" step="any"></div>
+          </div>
+          <label>Écrire dans</label>
+          <div class="chk"><label><input type="checkbox" class="tg" value="meili" checked> Meilisearch</label><label><input type="checkbox" class="tg" value="fuseki"> Fuseki (pays, année, CO2 total)</label></div>
+          <button class="btn primary" type="submit" id="m-save">Ajouter</button>
+          <button class="btn" type="button" id="m-cancel" style="display:none">Annuler la modification</button>
+        </form>
+        <div class="meta">En modification, seuls les champs remplis sont changés ; le doc_id n'est pas modifiable.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== FUSEKI ===================== -->
+<section id="tab-f">
+  <div class="grid">
+    <div class="card">
+      <h2><span class="tag f">Affichage</span>Enregistrements RDF (SELECT)</h2>
+      <div class="row">
+        <div class="f"><label>Pays contient</label><input id="f-country" placeholder="ex : Mor"></div>
+        <div class="f"><label>Année</label><input id="f-year" type="number"></div>
+      </div>
+      <button class="btn primary" id="f-go">Afficher</button>
+      <button class="btn" id="f-reset">Réinitialiser</button>
+      <div class="tablewrap"><table id="f-table"></table></div>
+      <div class="pager"><button class="btn sm" id="f-prev">← Précédent</button><span id="f-page" class="meta"></span><button class="btn sm" id="f-next">Suivant →</button></div>
+    </div>
+    <div class="card">
+      <h2><span class="tag f">Insertion / Modification</span><span id="f-formtitle">Nouveau triplet</span></h2>
+      <form id="f-form" autocomplete="off">
+        <div class="row">
+          <div class="f"><label>doc_id (vide = auto)</label><input name="doc_id" id="f-docid"></div>
+          <div class="f"><label>Année *</label><input name="year" type="number" required></div>
+        </div>
+        <div class="row">
+          <div class="f"><label>Pays *</label><input name="country" required></div>
+          <div class="f"><label>CO2 total *</label><input name="co2" type="number" step="any" required></div>
+        </div>
+        <label>Écrire dans</label>
+        <div class="chk"><label><input type="checkbox" class="tg" value="fuseki" checked> Fuseki</label><label><input type="checkbox" class="tg" value="meili"> Meilisearch (document partiel)</label></div>
+        <button class="btn primary" type="submit" id="f-save">Ajouter</button>
+        <button class="btn" type="button" id="f-cancel" style="display:none">Annuler la modification</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== STATS ===================== -->
+<section id="tab-s">
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+    <div class="card">
+      <h2>Top pays par CO2 (requête SPARQL GROUP BY)</h2>
+      <div class="row">
+        <div class="f"><label>Mesure</label><select id="s-mode"><option value="avg">Moyenne annuelle</option><option value="sum">Somme sur la période</option></select></div>
+        <div class="f"><label>Nombre de pays</label><select id="s-n"><option>5</option><option selected>10</option><option>20</option></select></div>
+      </div>
+      <button class="btn primary" id="s-go">Calculer</button>
+      <div class="bars" id="s-bars" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>Évolution du CO2 d'un pays</h2>
+      <div class="row"><div class="f"><label>Pays</label><select id="s-country"></select></div></div>
+      <div id="s-chart"></div>
+    </div>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (v, d = 2) => v == null ? "" : Number(v).toLocaleString("fr-FR", {maximumFractionDigits: d});
+function toast(msg, ok = true) { const t = $("#toast"); t.textContent = msg; t.className = ok ? "ok" : "err"; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 4500); }
+async function api(url, opt = {}) {
+  const r = await fetch(url, {headers: {"Content-Type": "application/json"}, ...opt});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const guard = fn => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, false); } };
+
+// ---- onglets
+$$("nav button").forEach(b => b.onclick = () => {
+  $$("nav button").forEach(x => x.classList.toggle("on", x === b));
+  $$("section").forEach(s => s.classList.toggle("on", s.id === "tab-" + b.dataset.tab));
+  if (b.dataset.tab === "f" && !$("#f-table").innerHTML) fLoad();
+  if (b.dataset.tab === "s" && !$("#s-bars").innerHTML) sTop();
+});
+
+// ---- statut
+const loadStatus = guard(async () => {
+  const s = await api("/api/status");
+  const m = s.meilisearch, f = s.fuseki;
+  $("#st-m").className = "pill " + (m.error ? "ko" : "ok");
+  $("#st-m").innerHTML = "<b>Meilisearch</b>" + (m.error ? esc(m.error) : `index « ${esc(m.index)} », ${fmt(m.documents, 0)} documents`);
+  $("#st-f").className = "pill " + (f.error ? "ko" : "ok");
+  $("#st-f").innerHTML = "<b>Fuseki</b>" + (f.error ? esc(f.error) : `${fmt(f.records, 0)} enregistrements RDF`);
+});
+
+// ---- Meilisearch : affichage
+let mOff = 0; const M_LIM = 15;
+const mCell = (d, path) => path.split(".").reduce((o, k) => o?.[k], d);
+const mLoad = guard(async () => {
+  const p = new URLSearchParams({q: $("#m-q").value, country: $("#m-country").value, year_min: $("#m-y1").value, year_max: $("#m-y2").value, limit: M_LIM, offset: mOff});
+  const r = await api("/api/meili/search?" + p);
+  $("#m-meta").textContent = `${fmt(r.total, 0)} résultat(s) en ${r.time_ms} ms`;
+  const head = "<tr><th>doc_id</th><th>Année</th><th>Pays</th><th>Code</th><th>PIB</th><th>Population</th><th>CO2 total</th><th>CH4</th><th>N2O</th><th></th></tr>";
+  $("#m-table").innerHTML = head + r.hits.map(d => `<tr><td>${esc(d.doc_id)}</td><td>${esc(d.Year)}</td><td>${esc(mCell(d,"Country.Name"))}</td><td>${esc(mCell(d,"Country.Code"))}</td>
+    <td class="n">${fmt(mCell(d,"Country.GDP"),0)}</td><td class="n">${fmt(mCell(d,"Country.Population"),0)}</td><td class="n">${fmt(mCell(d,"Emissions.Production.CO2.Total"),3)}</td>
+    <td class="n">${fmt(mCell(d,"Emissions.Production.CH4"))}</td><td class="n">${fmt(mCell(d,"Emissions.Production.N2O"))}</td>
+    <td><button class="btn sm" data-edit='${esc(JSON.stringify(d))}'>Modifier</button> <button class="btn sm danger" data-del="${esc(d.doc_id)}">Supprimer</button></td></tr>`).join("");
+  $("#m-page").textContent = `page ${mOff / M_LIM + 1}`;
+  $("#m-prev").disabled = mOff === 0; $("#m-next").disabled = r.hits.length < M_LIM;
+});
+$("#m-go").onclick = () => { mOff = 0; mLoad(); };
+$("#m-q").onkeydown = e => { if (e.key === "Enter") { mOff = 0; mLoad(); } };
+$("#m-reset").onclick = () => { ["#m-q", "#m-country", "#m-y1", "#m-y2"].forEach(s => $(s).value = ""); mOff = 0; mLoad(); };
+$("#m-prev").onclick = () => { mOff = Math.max(0, mOff - M_LIM); mLoad(); };
+$("#m-next").onclick = () => { mOff += M_LIM; mLoad(); };
+
+// ---- formulaires (partagés)
+function setupForm(prefix, onDone) {
+  const form = $(`#${prefix}-form`); let editing = null;
+  const targets = () => $$(`#${prefix}-form .tg:checked`).map(x => x.value);
+  const reset = () => {
+    editing = null; form.reset(); $(`#${prefix}-docid`).readOnly = false;
+    $(`#${prefix}-save`).textContent = "Ajouter"; $(`#${prefix}-cancel`).style.display = "none";
+    $(`#${prefix}-formtitle`).textContent = prefix === "m" ? "Nouvel enregistrement" : "Nouveau triplet";
+  };
+  form.onsubmit = guard(async e => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form).entries()); data.targets = targets();
+    if (editing) {
+      const r = await api("/api/record/" + encodeURIComponent(editing), {method: "PUT", body: JSON.stringify(data)});
+      toast(`Enregistrement ${r.doc_id} modifié (${r.done.join(" + ")}).`);
+    } else {
+      const r = await api("/api/record", {method: "POST", body: JSON.stringify(data)});
+      toast(`Enregistrement ${r.doc_id} ajouté (${r.done.join(" + ")}).`);
+    }
+    reset(); onDone(); loadStatus();
+  });
+  $(`#${prefix}-cancel`).onclick = reset;
+  return {reset, edit(rec) {
+    editing = rec.doc_id; form.reset();
+    for (const [k, v] of Object.entries(rec)) if (form.elements[k] && v != null) form.elements[k].value = v;
+    $(`#${prefix}-docid`).readOnly = true;
+    $(`#${prefix}-save`).textContent = "Enregistrer la modification"; $(`#${prefix}-cancel`).style.display = "";
+    $(`#${prefix}-formtitle`).textContent = "Modifier " + rec.doc_id; form.scrollIntoView({behavior: "smooth", block: "center"});
+  }};
+}
+const mForm = setupForm("m", () => { mLoad(); fLoadIfVisible(); });
+const fForm = setupForm("f", () => { fLoad(); mLoad(); });
+const fLoadIfVisible = () => { if ($("#tab-f").classList.contains("on")) fLoad(); };
+
+async function delRec(id) {
+  const which = prompt(`Supprimer ${id} de quelle base ?\nTapez : meili, fuseki ou both`, "both");
+  if (!which) return;
+  const t = which === "both" ? "meili,fuseki" : which;
+  const r = await api(`/api/record/${encodeURIComponent(id)}?targets=${t}`, {method: "DELETE"});
+  toast(`Enregistrement ${r.doc_id} supprimé (${r.done.join(" + ")}).`); mLoad(); fLoad(); loadStatus();
+}
+document.addEventListener("click", guard(async e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.del) return delRec(t.dataset.del);
+  if (t.dataset.edit) {
+    const d = JSON.parse(t.dataset.edit);
+    mForm.edit({doc_id: d.doc_id, year: d.Year, country: d.Country?.Name, code: d.Country?.Code, gdp: d.Country?.GDP, population: d.Country?.Population,
+                co2: d.Emissions?.Production?.CO2?.Total, ch4: d.Emissions?.Production?.CH4, n2o: d.Emissions?.Production?.N2O});
+  }
+  if (t.dataset.fedit) fForm.edit(JSON.parse(t.dataset.fedit));
+}));
+
+// ---- Fuseki : affichage
+let fOff = 0; const F_LIM = 15;
+const fLoad = guard(async () => {
+  const p = new URLSearchParams({country: $("#f-country").value, year: $("#f-year").value, limit: F_LIM, offset: fOff});
+  const rows = await api("/api/fuseki/records?" + p);
+  $("#f-table").innerHTML = "<tr><th>doc_id</th><th>Pays</th><th>Année</th><th>CO2 total</th><th></th></tr>" + rows.map(r =>
+    `<tr><td>${esc(r.doc_id)}</td><td>${esc(r.country)}</td><td>${r.year}</td><td class="n">${fmt(r.co2, 3)}</td>
+     <td><button class="btn sm" data-fedit='${esc(JSON.stringify(r))}'>Modifier</button> <button class="btn sm danger" data-del="${esc(r.doc_id)}">Supprimer</button></td></tr>`).join("");
+  $("#f-page").textContent = `page ${fOff / F_LIM + 1}`;
+  $("#f-prev").disabled = fOff === 0; $("#f-next").disabled = rows.length < F_LIM;
+});
+$("#f-go").onclick = () => { fOff = 0; fLoad(); };
+$("#f-reset").onclick = () => { $("#f-country").value = $("#f-year").value = ""; fOff = 0; fLoad(); };
+$("#f-prev").onclick = () => { fOff = Math.max(0, fOff - F_LIM); fLoad(); };
+$("#f-next").onclick = () => { fOff += F_LIM; fLoad(); };
+
+// ---- Statistiques
+const sTop = guard(async () => {
+  const rows = await api(`/api/fuseki/top?n=${$("#s-n").value}&mode=${$("#s-mode").value}`);
+  const max = Math.max(...rows.map(r => r.value), 1);
+  $("#s-bars").innerHTML = rows.map(r => `<div class="b"><span>${esc(r.country)}</span><span class="track"><span class="fill" style="display:block;width:${(r.value / max * 100).toFixed(1)}%"></span></span><span class="v">${fmt(r.value, 1)}</span></div>`).join("");
+});
+$("#s-go").onclick = sTop;
+const sSeries = guard(async () => {
+  const c = $("#s-country").value; if (!c) return;
+  const pts = await api("/api/fuseki/series?country=" + encodeURIComponent(c));
+  if (!pts.length) { $("#s-chart").innerHTML = '<div class="meta">Aucune donnée.</div>'; return; }
+  const W = 560, H = 220, P = {l: 52, r: 12, t: 12, b: 26};
+  const xs = pts.map(p => p.year), ys = pts.map(p => p.co2);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y1 = Math.max(...ys, 0.001);
+  const X = v => P.l + (v - x0) / Math.max(x1 - x0, 1) * (W - P.l - P.r), Y = v => H - P.b - v / y1 * (H - P.t - P.b);
+  const path = pts.map((p, i) => (i ? "L" : "M") + X(p.year).toFixed(1) + " " + Y(p.co2).toFixed(1)).join(" ");
+  $("#s-chart").innerHTML = `<svg class="line" viewBox="0 0 ${W} ${H}" role="img" aria-label="CO2 de ${esc(c)}">
+    <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="currentColor" opacity=".25"/><line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="currentColor" opacity=".25"/>
+    <text x="${P.l - 6}" y="${P.t + 4}" font-size="11" text-anchor="end" fill="currentColor" opacity=".7">${fmt(y1, 1)}</text><text x="${P.l - 6}" y="${H - P.b}" font-size="11" text-anchor="end" fill="currentColor" opacity=".7">0</text>
+    <text x="${P.l}" y="${H - 8}" font-size="11" fill="currentColor" opacity=".7">${x0}</text><text x="${W - P.r}" y="${H - 8}" font-size="11" text-anchor="end" fill="currentColor" opacity=".7">${x1}</text>
+    <path d="${path}" fill="none" stroke="var(--fuseki)" stroke-width="2.2"/></svg><div class="meta">CO2 total par année (source : Fuseki)</div>`;
+});
+$("#s-country").onchange = sSeries;
+
+// ---- init
+(async () => {
+  loadStatus();
+  try {
+    const names = await api("/api/meili/countries");
+    for (const sel of ["#m-country", "#s-country"]) names.forEach(n => $(sel).insertAdjacentHTML("beforeend", `<option>${esc(n)}</option>`));
+    if (names.length) { $("#s-country").value = names.includes("Morocco") ? "Morocco" : names[0]; sSeries(); }
+  } catch (e) { toast(e.message, false); }
+  mLoad();
+})();
+</script>
+</body>
+</html>
